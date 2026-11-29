@@ -209,6 +209,16 @@ td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numer
 
 .pill.token { border-color: #4b3a1a; color: var(--warn); }
 
+.pill.watch {
+  border-color: #1d4a3a;
+  color: var(--accent);
+  margin-left: 8px;
+  font-size: 10.5px;
+  vertical-align: 2px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 /* ---- detail dialog ---- */
 
 dialog.detail {

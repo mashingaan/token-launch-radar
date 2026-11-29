@@ -12,7 +12,7 @@
   if (!DATA) return;
 
   var root = document.getElementById('board');
-  var state = { query: '', category: 'all', chain: 'all', view: 'pre-token', sort: 'value', ascending: false, open: null };
+  var state = { query: '', category: 'all', chain: 'all', view: 'pre-token', sort: 'value', ascending: false, open: null, watchlistOnly: false };
 
   // ---- formatting -------------------------------------------------------
 
@@ -206,6 +206,7 @@
   function visible() {
     var q = state.query.trim().toLowerCase();
     var list = DATA.rows.filter(function (row) {
+      if (state.watchlistOnly && !row.watchlisted) return false;
       if (state.category !== 'all' && (row.category || 'Other') !== state.category) return false;
       if (state.chain !== 'all' && (row.chains || []).indexOf(state.chain) < 0) return false;
       if (!q) return true;
@@ -251,6 +252,7 @@
 
   function masthead() {
     var top = DATA.rows[0];
+    var covered = DATA.rows.filter(function (r) { return r.watchlisted; }).length;
     return node('header', { class: 'top' }, [
       node('div', { class: 'brand' }, [
         node('h1', null, ['Token ', node('em', null, 'Radar')]),
@@ -258,7 +260,7 @@
       ]),
       node('div', { class: 'stats' }, [
         node('div', { class: 'stat' }, [node('b', { text: String(DATA.board_size) }), node('span', { text: 'on the board' })]),
-        node('div', { class: 'stat' }, [node('b', { text: String(DATA.watchlist_size) }), node('span', { text: 'on the watchlist' })]),
+        node('div', { class: 'stat' }, [node('b', { text: covered + ' / ' + DATA.watchlist_size }), node('span', { text: 'watchlist covered' })]),
         node('div', { class: 'stat' }, [node('b', { text: String(DATA.early_size) }), node('span', { text: 'below the floor' })]),
         node('div', { class: 'stat' }, [node('b', { text: top ? money(top.implied_value_usd) : '—' }), node('span', { text: 'top implied' })])
       ])
@@ -315,8 +317,19 @@
       tabButton('live', 'Already trading')
     ]);
 
+    var watchToggle = node('button', {
+      class: 'tab', type: 'button', text: 'Watchlist only',
+      'aria-pressed': state.watchlistOnly ? 'true' : 'false'
+    });
+    if (state.watchlistOnly) watchToggle.setAttribute('aria-selected', 'true');
+    watchToggle.addEventListener('click', function () {
+      state.watchlistOnly = !state.watchlistOnly;
+      remember();
+      paint();
+    });
+
     return node('div', { class: 'controls' }, [
-      search, select, chainSelect, tabs,
+      search, select, chainSelect, tabs, watchToggle,
       node('span', { class: 'count', text: state.view === 'live' ? plural(DATA.live.length, 'token', 'tokens') : plural(list.length, 'protocol', 'protocols') })
     ]);
   }
@@ -369,7 +382,7 @@
       var tr = node('tr', { tabindex: '0' }, [
         node('td', { class: 'rank', text: String(row.rank) }),
         node('td', null, node('div', { class: 'name' }, [
-          node('b', { text: row.name }),
+          node('b', null, [row.name, row.watchlisted ? node('span', { class: 'pill watch', text: 'watchlist' }) : null]),
           node('span', { text: (row.category || 'Uncategorised') + ' · ' + ((row.chains || []).join(', ') || 'unnamed chain') })
         ])),
         node('td', { class: 'num', text: money(row.tvl_usd) }),

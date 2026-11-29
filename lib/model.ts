@@ -226,6 +226,8 @@ export interface RadarRow {
   category_samples: number;
   growth_multiplier: number;
   runway_multiplier: number;
+  /** Whether the snapshot's watchlist names this protocol, so the page can show the coverage it claims. */
+  watchlisted: boolean;
 }
 
 /** A live-token protocol: it already trades, so the board shows the market's own value, not a model's. */
@@ -580,7 +582,7 @@ export function liveRows(snapshot: Snapshot): LiveRow[] {
 }
 
 /** A board row's compact form for data.js, with the farm plan generated in the page. */
-export function radarRow(row: BoardRow): RadarRow {
+export function radarRow(row: BoardRow, watchlist: readonly string[]): RadarRow {
   return {
     rank: row.rank,
     slug: row.slug,
@@ -597,6 +599,7 @@ export function radarRow(row: BoardRow): RadarRow {
     category_samples: row.model.category_samples,
     growth_multiplier: row.model.growth_multiplier,
     runway_multiplier: row.model.runway_multiplier,
+    watchlisted: watchlist.includes(row.slug),
   };
 }
 
@@ -617,7 +620,7 @@ export function buildRadar(snapshot: Snapshot, model: ModelConstants = MODEL): {
     board_size: board.length,
     early_size: early,
     live_size: live.length,
-    rows: board.map(radarRow),
+    rows: board.map((row) => radarRow(row, snapshot.watchlist)),
     live,
   };
   return { board, radar };
