@@ -436,6 +436,55 @@ const STAKING: Mechanics = {
   risk: 'Check the validator set and the slashing record before committing; a slashed position is a total loss.',
 };
 
+/** A risk curator does not take a deposit of its own: it runs vaults on other people's markets. */
+const CURATOR: Mechanics = {
+  action: (n, c, k) => `Supply $${k} of USDC to a vault ${n} curates on ${c}, through that vault's own deposit page, and keep the vault shares rather than the underlying.`,
+  upkeep: 'Do not move the shares; instead supply once more to a second vault the same curator runs, so both are in its record.',
+  risk: 'Read which markets the curator allocates to and its fee before depositing; a curator can move your funds to a thinner market.',
+};
+
+const ALLOCATOR: Mechanics = {
+  action: (n, c, k) => `Deposit $${k} of USDC into a ${n} strategy on ${c} and keep the receipt token it issues.`,
+  upkeep: 'Claim the strategy rewards to the same wallet and leave them there, so the balance and the position both show.',
+  risk: 'Ask which venues the allocator routes to; an allocator with one venue is that venue with an extra fee.',
+};
+
+const RWA: Mechanics = {
+  action: (n, c, k) => `Open ${n}'s subscription page on ${c}, complete its investor check, and subscribe $${k} of the tokenised asset, keeping the minimum holding it requires.`,
+  upkeep: 'Hold through the next distribution date; a redemption inside the first period usually forfeits the accrual.',
+  risk: 'These are permissioned instruments: check the lock-up, the transfer restrictions and who the issuer is before subscribing.',
+};
+
+const CDP: Mechanics = {
+  action: (n, c, k) => `Deposit $${k} of collateral into ${n} on ${c} and mint about 40% of its value in the protocol's stable, then hold the stable rather than selling it.`,
+  upkeep: 'Repay and re-mint a small slice each month so both sides of the position stay in the record.',
+  risk: 'Watch the collateral ratio: a 20% fall in the collateral can liquidate the position and end the record.',
+};
+
+const BASIS: Mechanics = {
+  action: (n, c, k) => `Deposit $${k} of USDC into ${n}'s basis strategy on ${c} and leave it through at least one funding period.`,
+  upkeep: 'Keep the position open across a funding flip; the strategy earns on the spread, not on a single day.',
+  risk: 'The trade is only as safe as its venue: read which exchange the hedge sits on and what happens if it halts.',
+};
+
+const CHAIN: Mechanics = {
+  action: (n, c, k) => `Bridge $${k} of USDC onto ${n}, swap half for the chain's gas token, and use both in its main lending market for a month.`,
+  upkeep: 'Do one swap and one supply each month so the wallet is active on the chain, not only bridged to it.',
+  risk: 'A new chain carries bridge and sequencer risk; keep the position small enough to abandon.',
+};
+
+const PAYMENTS: Mechanics = {
+  action: (n, c, k) => `Route $${k} of a real payment through ${n} on ${c} and settle it end to end, rather than only opening an account.`,
+  upkeep: 'Send one small payment a month through the same route so the volume recurs.',
+  risk: 'Check the settlement asset and the counterparty before moving size; a payment rail fails at the settlement step.',
+};
+
+const RESTAKING: Mechanics = {
+  action: (n, c, k) => `Restake $${k} of the chain's staking asset through ${n} on ${c}, choosing one operator by name, and keep the receipt.`,
+  upkeep: 'Leave the receipt with the operator rather than in a wallet; the delegation, not the balance, is what counts.',
+  risk: 'Restaking adds slashing conditions on top of staking; pick an operator whose record you can read.',
+};
+
 const VAULT: Mechanics = {
   action: (n, c, k) => `Deposit $${k} of USDC into a ${n} vault on ${c} with a curator you can name, and keep the vault shares.`,
   upkeep: 'Move the shares to a second vault once a month so both curators see the wallet.',
@@ -448,15 +497,26 @@ const GENERIC: Mechanics = {
   risk: 'Check the protocol has an audit and a live withdrawals page before committing capital.',
 };
 
-/** The mechanics a protocol's category earns. */
+/**
+ * The mechanics a protocol's category earns. Most specific first: a curator is not a vault, an allocator is
+ * not a lending market, and a chain is not a bridge.
+ */
 export function mechanicsFor(category: string | null): Mechanics {
   const c = (category ?? '').toLowerCase();
+  if (/risk curator/.test(c)) return CURATOR;
+  if (/allocator/.test(c)) return ALLOCATOR;
   if (/perpetual|derivative|options/.test(c)) return PERPS;
+  if (/basis trading/.test(c)) return BASIS;
+  if (/rwa|real world/.test(c)) return RWA;
+  if (/cdp|collateral market/.test(c)) return CDP;
   if (/dex|amm|exchange/.test(c)) return DEX;
-  if (/lending|cdp|collateral/.test(c)) return LENDING;
+  if (/restak/.test(c)) return RESTAKING;
+  if (/lending/.test(c)) return LENDING;
   if (/bridge|canonical/.test(c)) return BRIDGE;
-  if (/staking|restak/.test(c)) return STAKING;
-  if (/curator|allocator|vault|yield|farm/.test(c)) return VAULT;
+  if (/staking/.test(c)) return STAKING;
+  if (/chain\b|l1|l2|rollup/.test(c)) return CHAIN;
+  if (/payment/.test(c)) return PAYMENTS;
+  if (/curator|vault|yield|farm/.test(c)) return VAULT;
   return GENERIC;
 }
 

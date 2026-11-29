@@ -78,51 +78,80 @@
     return 30;
   }
 
-  // What a category actually rewards, in the same words lib/model.ts writes into board.json.
+  // What a category actually rewards, in the same words lib/model.ts writes into board.json. Most specific
+  // first: a curator is not a vault, an allocator is not a lending market, and a chain is not a bridge.
   function mechanics(category) {
     var c = (category || '').toLowerCase();
-    if (/perpetual|derivative|options/.test(c)) {
-      return {
-        act: function (n, ch, k) { return 'Deposit $' + k + ' of USDC as margin on ' + n + ' on ' + ch + ' and trade one small round trip a week at under 2x leverage.'; },
-        keep: 'Volume, not size, is what counts: a few small round trips a week beat one large position.',
-        risk: 'Never leave more margin than you can lose; a liquidation wipes the record you were farming.'
-      };
-    }
-    if (/dex|amm|exchange/.test(c)) {
-      return {
-        act: function (n, ch, k) { return 'Provide $' + k + ' as a 50/50 USDC-and-major pair to ' + n + "'s deepest pool on " + ch + ', inside the range the pool has traded for the last week.'; },
-        keep: 'Rebalance the range once a week when price leaves it, and claim fees into the position rather than to the wallet.',
-        risk: 'Impermanent loss is the real cost; size the position so a 20% move costs less than the expected reward.'
-      };
-    }
-    if (/lending|cdp|collateral/.test(c)) {
-      return {
-        act: function (n, ch, k) { return 'Supply $' + k + ' of USDC to ' + n + ' on ' + ch + ', then borrow 30% of it against the deposit and supply that too, so the position is live in two markets.'; },
-        keep: 'One repay-and-redraw each week keeps the borrow side counted without touching the deposit.',
-        risk: 'Watch the borrow rate: if it passes the supply rate, close the loop and stay in the deposit alone.'
-      };
-    }
-    if (/bridge|canonical/.test(c)) {
-      return {
-        act: function (n, ch, k) { return 'Bridge $' + k + ' of USDC to ' + ch + ' through ' + n + " and use the bridged funds in that chain's main lending market for a week before bridging back."; },
-        keep: 'Repeat the round trip monthly so both directions of the bridge are in its record.',
-        risk: 'Bridge risk is contract risk: never move more than you would leave for a month.'
-      };
-    }
-    if (/staking|restak/.test(c)) {
-      return {
-        act: function (n, ch, k) { return "Stake $" + k + " of the chain's staking asset through " + n + ' on ' + ch + ' and keep the receipt token rather than selling it.'; },
-        keep: 'Leave the receipt in the protocol, not in a wallet: the position, not the balance, is what is counted.',
-        risk: 'Check the validator set and the slashing record before committing; a slashed position is a total loss.'
-      };
-    }
-    if (/curator|allocator|vault|yield|farm/.test(c)) {
-      return {
-        act: function (n, ch, k) { return 'Deposit $' + k + ' of USDC into a ' + n + ' vault on ' + ch + ' with a curator you can name, and keep the vault shares.'; },
-        keep: 'Move the shares to a second vault once a month so both curators see the wallet.',
-        risk: "Read the vault's fee and its withdrawal delay before depositing; some lock funds for days."
-      };
-    }
+    if (/risk curator/.test(c)) return {
+      act: function (n, ch, k) { return 'Supply $' + k + ' of USDC to a vault ' + n + ' curates on ' + ch + ", through that vault's own deposit page, and keep the vault shares rather than the underlying."; },
+      keep: 'Do not move the shares; instead supply once more to a second vault the same curator runs, so both are in its record.',
+      risk: 'Read which markets the curator allocates to and its fee before depositing; a curator can move your funds to a thinner market.'
+    };
+    if (/allocator/.test(c)) return {
+      act: function (n, ch, k) { return 'Deposit $' + k + ' of USDC into a ' + n + ' strategy on ' + ch + ' and keep the receipt token it issues.'; },
+      keep: 'Claim the strategy rewards to the same wallet and leave them there, so the balance and the position both show.',
+      risk: 'Ask which venues the allocator routes to; an allocator with one venue is that venue with an extra fee.'
+    };
+    if (/perpetual|derivative|options/.test(c)) return {
+      act: function (n, ch, k) { return 'Deposit $' + k + ' of USDC as margin on ' + n + ' on ' + ch + ' and trade one small round trip a week at under 2x leverage.'; },
+      keep: 'Volume, not size, is what counts: a few small round trips a week beat one large position.',
+      risk: 'Never leave more margin than you can lose; a liquidation wipes the record you were farming.'
+    };
+    if (/basis trading/.test(c)) return {
+      act: function (n, ch, k) { return "Deposit $" + k + " of USDC into " + n + "'s basis strategy on " + ch + ' and leave it through at least one funding period.'; },
+      keep: 'Keep the position open across a funding flip; the strategy earns on the spread, not on a single day.',
+      risk: 'The trade is only as safe as its venue: read which exchange the hedge sits on and what happens if it halts.'
+    };
+    if (/rwa|real world/.test(c)) return {
+      act: function (n, ch, k) { return "Open " + n + "'s subscription page on " + ch + ', complete its investor check, and subscribe $' + k + ' of the tokenised asset, keeping the minimum holding it requires.'; },
+      keep: 'Hold through the next distribution date; a redemption inside the first period usually forfeits the accrual.',
+      risk: 'These are permissioned instruments: check the lock-up, the transfer restrictions and who the issuer is before subscribing.'
+    };
+    if (/cdp|collateral market/.test(c)) return {
+      act: function (n, ch, k) { return 'Deposit $' + k + ' of collateral into ' + n + ' on ' + ch + " and mint about 40% of its value in the protocol's stable, then hold the stable rather than selling it."; },
+      keep: 'Repay and re-mint a small slice each month so both sides of the position stay in the record.',
+      risk: 'Watch the collateral ratio: a 20% fall in the collateral can liquidate the position and end the record.'
+    };
+    if (/dex|amm|exchange/.test(c)) return {
+      act: function (n, ch, k) { return 'Provide $' + k + ' as a 50/50 USDC-and-major pair to ' + n + "'s deepest pool on " + ch + ', inside the range the pool has traded for the last week.'; },
+      keep: 'Rebalance the range once a week when price leaves it, and claim fees into the position rather than to the wallet.',
+      risk: 'Impermanent loss is the real cost; size the position so a 20% move costs less than the expected reward.'
+    };
+    if (/restak/.test(c)) return {
+      act: function (n, ch, k) { return "Restake $" + k + " of the chain's staking asset through " + n + ' on ' + ch + ', choosing one operator by name, and keep the receipt.'; },
+      keep: 'Leave the receipt with the operator rather than in a wallet; the delegation, not the balance, is what counts.',
+      risk: 'Restaking adds slashing conditions on top of staking; pick an operator whose record you can read.'
+    };
+    if (/lending/.test(c)) return {
+      act: function (n, ch, k) { return 'Supply $' + k + ' of USDC to ' + n + ' on ' + ch + ', then borrow 30% of it against the deposit and supply that too, so the position is live in two markets.'; },
+      keep: 'One repay-and-redraw each week keeps the borrow side counted without touching the deposit.',
+      risk: 'Watch the borrow rate: if it passes the supply rate, close the loop and stay in the deposit alone.'
+    };
+    if (/bridge|canonical/.test(c)) return {
+      act: function (n, ch, k) { return 'Bridge $' + k + ' of USDC to ' + ch + ' through ' + n + " and use the bridged funds in that chain's main lending market for a week before bridging back."; },
+      keep: 'Repeat the round trip monthly so both directions of the bridge are in its record.',
+      risk: 'Bridge risk is contract risk: never move more than you would leave for a month.'
+    };
+    if (/staking/.test(c)) return {
+      act: function (n, ch, k) { return "Stake $" + k + " of the chain's staking asset through " + n + ' on ' + ch + ' and keep the receipt token rather than selling it.'; },
+      keep: 'Leave the receipt in the protocol, not in a wallet: the position, not the balance, is what is counted.',
+      risk: 'Check the validator set and the slashing record before committing; a slashed position is a total loss.'
+    };
+    if (/chain\b|l1|l2|rollup/.test(c)) return {
+      act: function (n, ch, k) { return 'Bridge $' + k + ' of USDC onto ' + n + ", swap half for the chain's gas token, and use both in its main lending market for a month."; },
+      keep: 'Do one swap and one supply each month so the wallet is active on the chain, not only bridged to it.',
+      risk: 'A new chain carries bridge and sequencer risk; keep the position small enough to abandon.'
+    };
+    if (/payment/.test(c)) return {
+      act: function (n, ch, k) { return 'Route $' + k + ' of a real payment through ' + n + ' on ' + ch + ' and settle it end to end, rather than only opening an account.'; },
+      keep: 'Send one small payment a month through the same route so the volume recurs.',
+      risk: 'Check the settlement asset and the counterparty before moving size; a payment rail fails at the settlement step.'
+    };
+    if (/curator|vault|yield|farm/.test(c)) return {
+      act: function (n, ch, k) { return 'Deposit $' + k + ' of USDC into a ' + n + ' vault on ' + ch + ' with a curator you can name, and keep the vault shares.'; },
+      keep: 'Move the shares to a second vault once a month so both curators see the wallet.',
+      risk: "Read the vault's fee and its withdrawal delay before depositing; some lock funds for days."
+    };
     return {
       act: function (n, ch, k) { return 'Deposit $' + k + ' of USDC into ' + n + ' on ' + ch + ' and keep the position open.'; },
       keep: 'One small action a week — a deposit, a claim or a vote — keeps the wallet in the protocol record.',
