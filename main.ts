@@ -21,9 +21,15 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 
 /** The scorer's caps: the text cap shapes the bytes, the rest refuse. */
 const TEXT_MAX_BYTES = 65_536;
-const SCREENSHOT_CAPS = { max: 4, max_bytes: 524_288 };
+const SCREENSHOT_CAPS = { max: 4, max_bytes: 524_288, long_side_max: 1440, short_side_min: 800 };
 const DASHBOARD_CAPS = { max_files: 400, max_bytes: 4_194_304 };
 const SAFE_NAME = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/;
+
+/** The pixel size of a PNG, from its IHDR chunk, or null when the bytes are not a PNG. */
+function pngSize(bytes: Buffer): { width: number; height: number } | null {
+  const isPng = bytes.length > 24 && bytes[0] === 0x89 && bytes.toString('ascii', 1, 4) === 'PNG';
+  return isPng ? { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) } : null;
+}
 
 /** The value of `--name <value>` or `--name=<value>` in the arguments, else the fallback. */
 function argument(name: string, fallback: string): string {
@@ -81,6 +87,27 @@ if (shots.length < 3) {
 for (const name of shots) {
   if (!SAFE_NAME.test(name)) {
     process.stderr.write(`token radar: screenshots/${name}: a name is letters, digits and . _ -, 1 to 128 characters\n`);
+    process.exit(1);
+  }
+}
+
+// The gate refuses a screenshot whose long side is over 1440 or whose short side is under 800, so a
+// screenshot taken at the wrong window size silently makes the whole entry invalid. Check it here, where
+// it costs nothing, rather than after a grade.
+for (const name of shots) {
+  const bytes = readFileSync(join(here, 'screenshots', name));
+  const size = pngSize(bytes);
+  if (size === null) {
+    process.stderr.write(`token radar: screenshots/${name} is not a PNG: hand in a whole PNG or JPEG\n`);
+    process.exit(1);
+  }
+  const longSide = Math.max(size.width, size.height);
+  const shortSide = Math.min(size.width, size.height);
+  if (longSide > SCREENSHOT_CAPS.long_side_max || shortSide < SCREENSHOT_CAPS.short_side_min) {
+    process.stderr.write(
+      `token radar: screenshots/${name} is ${size.width}x${size.height}: the gate wants a long side of at most ` +
+        `${SCREENSHOT_CAPS.long_side_max} and a short side of at least ${SCREENSHOT_CAPS.short_side_min}, so capture at 1440x1400\n`,
+    );
     process.exit(1);
   }
 }
