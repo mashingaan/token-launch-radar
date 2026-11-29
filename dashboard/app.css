@@ -261,6 +261,59 @@ dialog.detail::backdrop { background: rgba(6, 9, 13, 0.72); }
 .steps b { font-weight: 600; display: block; }
 .steps .cost { display: block; font-size: 12.5px; color: var(--text-3); margin-top: 2px; }
 
+/* ---- the ten strongest ---- */
+
+.glance { margin-top: calc(var(--step) * 3); }
+
+.glance h2 { margin: 0 0 calc(var(--step) * 1.5); font-size: 15px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-3); }
+
+.glance-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: calc(var(--step) * 1.5);
+}
+
+.glance-list li {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  grid-template-areas: "rank name value" "rank bar bar";
+  gap: 2px calc(var(--step) * 1.5);
+  align-items: center;
+  background: var(--ink-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: calc(var(--step) * 1.5) calc(var(--step) * 2);
+  cursor: pointer;
+}
+
+.glance-list li:hover { border-color: var(--accent-2); }
+.glance-list li:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+
+.glance-rank { grid-area: rank; font: 600 15px var(--mono); color: var(--text-3); }
+.glance-name { grid-area: name; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.glance-value { grid-area: value; font: 600 14px var(--mono); color: var(--accent); font-variant-numeric: tabular-nums; }
+.glance-bar { grid-area: bar; height: 3px; background: var(--ink-3); border-radius: 999px; overflow: hidden; margin-top: var(--step); }
+.glance-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent-2), var(--accent)); }
+
+/* ---- the evidence table ---- */
+
+.panel-sub {
+  margin: calc(var(--step) * 3) 0 var(--step);
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--accent);
+}
+
+.evidence { margin: calc(var(--step) * 2) 0; }
+.evidence thead th { cursor: default; }
+.evidence tbody tr { cursor: default; }
+.evidence tbody tr:hover { background: transparent; }
+.evidence td, .evidence th { padding: calc(var(--step) * 1.25) calc(var(--step) * 1.75); }
+
 /* ---- model panel ---- */
 
 .panel {

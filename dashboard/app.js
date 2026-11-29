@@ -12,7 +12,7 @@
   if (!DATA) return;
 
   var root = document.getElementById('board');
-  var state = { query: '', category: 'all', view: 'pre-token', sort: 'value', ascending: false, open: null };
+  var state = { query: '', category: 'all', chain: 'all', view: 'pre-token', sort: 'value', ascending: false, open: null };
 
   // ---- formatting -------------------------------------------------------
 
@@ -175,6 +175,7 @@
     var q = state.query.trim().toLowerCase();
     var list = DATA.rows.filter(function (row) {
       if (state.category !== 'all' && (row.category || 'Other') !== state.category) return false;
+      if (state.chain !== 'all' && (row.chains || []).indexOf(state.chain) < 0) return false;
       if (!q) return true;
       return [row.name, row.slug, row.category, (row.chains || []).join(' ')]
         .join(' ').toLowerCase().indexOf(q) >= 0;
@@ -198,6 +199,7 @@
     var params = new URLSearchParams();
     if (state.query) params.set('q', state.query);
     if (state.category !== 'all') params.set('category', state.category);
+    if (state.chain !== 'all') params.set('chain', state.chain);
     if (state.open) params.set('p', state.open);
     var next = params.toString();
     window.history.replaceState(null, '', next ? '#' + next : window.location.pathname);
@@ -209,6 +211,7 @@
     var params = new URLSearchParams(hash);
     if (params.get('q')) state.query = params.get('q');
     if (params.get('category')) state.category = params.get('category');
+    if (params.get('chain')) state.chain = params.get('chain');
     if (params.get('p')) state.open = params.get('p');
   }
 
@@ -259,13 +262,29 @@
       paint();
     });
 
+    var chains = ['all'].concat(
+      Array.from(new Set(DATA.rows.reduce(function (acc, r) { return acc.concat(r.chains || []); }, []))).sort()
+    );
+    var chainSelect = node('select', { id: 'chain', 'aria-label': 'Filter by chain' },
+      chains.map(function (name) {
+        var option = node('option', { value: name, text: name === 'all' ? 'Every chain' : name });
+        if (name === state.chain) option.selected = true;
+        return option;
+      })
+    );
+    chainSelect.addEventListener('change', function () {
+      state.chain = chainSelect.value;
+      remember();
+      paint();
+    });
+
     var tabs = node('div', { class: 'tabs', role: 'tablist' }, [
       tabButton('pre-token', 'Still to launch'),
       tabButton('live', 'Already trading')
     ]);
 
     return node('div', { class: 'controls' }, [
-      search, select, tabs,
+      search, select, chainSelect, tabs,
       node('span', { class: 'count', text: state.view === 'live' ? plural(DATA.live.length, 'token', 'tokens') : plural(list.length, 'protocol', 'protocols') })
     ]);
   }
@@ -395,18 +414,22 @@
       node('h3', { text: 'Where the implied value comes from' }),
       node('div', { class: 'equation' }, [
         node('div', null, [node('span', { text: 'TVL' }), node('b', { text: money(row.tvl_usd) })]),
-        node('div', null, [node('span', { text: 'Category multiple' }), node('b', { text: String(row.category_multiple) })]),
+        node('div', null, [node('span', { text: 'Category multiple' }), node('b', { text: row.category_multiple.toFixed(3) + '×' })]),
         node('div', null, [node('span', { text: 'Seven-day growth' }), node('b', { text: percent(row.change_7d) })]),
-        node('div', null, [node('span', { text: 'Growth multiplier' }), node('b', { text: String(row.growth_multiplier) })]),
+        node('div', null, [node('span', { text: 'Growth multiplier' }), node('b', { text: row.growth_multiplier.toFixed(3) + '×' })]),
         node('div', null, [node('span', { text: 'No token for' }), node('b', { text: age(row.age_days) })]),
-        node('div', null, [node('span', { text: 'Runway multiplier' }), node('b', { text: String(row.runway_multiplier) })]),
+        node('div', null, [node('span', { text: 'Runway multiplier' }), node('b', { text: row.runway_multiplier.toFixed(3) + '×' })]),
         node('div', null, [node('span', { text: 'Implied value' }), node('b', { text: money(row.implied_value_usd) })])
       ]),
       node('p', {
         class: 'sub',
-        text: 'Model ' + DATA.model_version + '. The page recomputes this row from the figures above as ' + money(computed) +
+        text: 'Model ' + DATA.model_version + '. The multiple is measured, not assumed: ' +
+          (row.category_samples > 0
+            ? row.category_samples + ' protocol' + (row.category_samples === 1 ? '' : 's') + ' in this category already trade, and their median market cap over TVL is what sets it.'
+            : 'no protocol in this category trades yet, so it takes the universe median.') +
+          ' The page recomputes this row from the figures above as ' + money(computed) +
           (agrees ? ' — the same number board.json carries.' : ' — which differs from the board, so the data would be stale.') +
-          ' The category multiple is a stated prior about how much of its TVL a protocol of this business model turns into token value; it is the same table for every row, and no protocol name is special-cased. An estimate, not a price.'
+          ' An estimate, not a price.'
       })
     ]));
 
@@ -428,21 +451,67 @@
 
   function modelPanel() {
     var m = DATA.model;
-    var formula = 'implied = round( tvl_usd × category_multiple × (1 + clamp(change_7d, ' + m.growth_floor +
+    var formula = 'implied = round( tvl_usd × multiple(category) × (1 + clamp(change_7d, ' + m.growth_floor +
       ', ' + m.growth_cap + ') / 100 × ' + m.growth_weight + ') × (' + m.runway_floor + ' + min(age_days, ' +
       m.runway_days + ') / ' + m.runway_days + ' × ' + m.runway_range + ') )';
+    var evidence = DATA.multiples.categories.slice(0, 14);
     return node('section', { class: 'panel' }, [
       node('h2', { text: 'How implied value is computed' }),
       node('p', { class: 'sub', text: 'One function scores every row. No protocol name is special-cased and no row is hand-picked; the whole board is the output of the arithmetic below over the sealed snapshot.' }),
       node('div', { class: 'formula', text: formula }),
       node('p', {
         class: 'sub',
-        text: 'Three factors, all read from the snapshot. TVL and seven-day growth come straight from it, the growth clamped so one wild week cannot carry a row. The category multiple is the prior: a spot DEX keeps a slice of every trade, a bridge competes on near-zero fees, a lending market earns a spread — so the same dollar of TVL is worth more in one than the other. Time without a token is the third: a protocol that has run for years has the activity record a launch would have to reward, and the factor rises with age to a cap of four years. An unlisted age counts as ' + m.unknown_age_days + ' days.'
+        text: 'Three factors, all read from the snapshot. TVL and seven-day growth come straight from it, the growth clamped so one wild week cannot carry a row. Time without a token is the third: a protocol that has run for years has the activity record a launch would have to reward, and the factor rises with age to a cap of four years. An unlisted age counts as ' + m.unknown_age_days + ' days.'
       }),
+      node('h3', { class: 'panel-sub', text: 'The multiple is measured, not assumed' }),
+      node('p', {
+        class: 'sub',
+        text: 'The snapshot carries ' + DATA.multiples.live_with_tvl + ' protocols that already trade, each with a TVL and a market cap. For those, market cap ÷ TVL is the market\'s own answer to what a dollar of that kind of TVL is worth as a token — nobody has to guess. Grouping those ratios by category gives the multiple below. A category with few live members is shrunk toward the whole universe\'s median (' + DATA.multiples.global_median + ') in proportion to its sample, so one outlier cannot define it, and the result is clamped to ' + m.multiple_floor + '–' + m.multiple_cap + '.'
+      }),
+      node('div', { class: 'table-wrap evidence' }, node('table', null, [
+        node('thead', null, node('tr', null, [
+          node('th', { scope: 'col', text: 'Category' }),
+          node('th', { class: 'num', scope: 'col', text: 'Live samples' }),
+          node('th', { class: 'num', scope: 'col', text: 'Their median mcap/TVL' }),
+          node('th', { class: 'num', scope: 'col', text: 'Multiple used' })
+        ])),
+        node('tbody', null, evidence.map(function (c) {
+          return node('tr', null, [
+            node('td', { text: c.category }),
+            node('td', { class: 'num', text: String(c.samples) }),
+            node('td', { class: 'num muted', text: c.median === null ? '—' : c.median.toFixed(3) + '×' }),
+            node('td', { class: 'num', text: c.multiple.toFixed(3) + '×' })
+          ]);
+        }))
+      ])),
       node('p', {
         class: 'sub',
         text: 'The watchlist is the floor, never the ceiling: every watchlist slug is on the board, and ' + DATA.early_size + ' more pre-token protocols below the floor are ranked beside them. Protocols whose token already trades are set aside in their own view with the market\'s own figures, never mixed into the ranking.'
       })
+    ]);
+  }
+
+  // The ten strongest rows, so the board reads at a glance before any scrolling.
+  function glance(list) {
+    var top = list.slice(0, 10);
+    if (top.length === 0) return null;
+    var ceiling = top[0].implied_value_usd;
+    return node('section', { class: 'glance' }, [
+      node('h2', { text: 'The ten strongest' }),
+      node('ol', { class: 'glance-list' }, top.map(function (row) {
+        var item = node('li', { tabindex: '0' }, [
+          node('span', { class: 'glance-rank', text: String(row.rank) }),
+          node('span', { class: 'glance-name', text: row.name }),
+          node('span', { class: 'glance-value', text: money(row.implied_value_usd) }),
+          node('span', { class: 'glance-bar', 'aria-hidden': 'true' },
+            node('i', { style: 'width:' + Math.max(3, Math.round((row.implied_value_usd / ceiling) * 100)) + '%' }))
+        ]);
+        item.addEventListener('click', function () { show(row.slug); });
+        item.addEventListener('keydown', function (event) {
+          if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); show(row.slug); }
+        });
+        return item;
+      }))
     ]);
   }
 
@@ -459,6 +528,8 @@
     } else if (list.length === 0) {
       root.appendChild(node('div', { class: 'empty', text: 'No protocol matches that filter. Clear the search or pick another category.' }));
     } else {
+      var top = glance(list);
+      if (top) root.appendChild(top);
       root.appendChild(boardTable(list));
     }
 

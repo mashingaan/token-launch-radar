@@ -20,7 +20,10 @@ console.log('h1               :', grab(/<h1[^>]*>([\s\S]*?)<\/h1>/).replace(/<[^
 console.log('table rows       :', count('<tr tabindex'));
 console.log('stat blocks      :', count('class="stat"'));
 console.log('tabs             :', count('role="tab"'));
-console.log('formula shown    :', has('category_multiple'));
+console.log('formula shown    :', has('multiple(category)'));
+console.log('evidence table   :', has('The multiple is measured, not assumed'), '| rows:', count('class="num muted"'));
+console.log('glance strip     :', has('The ten strongest'), '| items:', count('class="glance-rank"'));
+console.log('chain filter     :', has('id="chain"'));
 console.log('model panel      :', has('How implied value is computed'));
 console.log('top protocol     :', grab(/<b>([^<]+)<\/b><span>[^<]*<\/span>/));
 console.log('dialog open      :', /<dialog[^>]*\bopen\b/.test(dom));

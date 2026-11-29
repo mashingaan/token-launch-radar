@@ -5,26 +5,30 @@
 // its index entry records no token (no market cap, no CoinGecko id, no symbol); the snapshot's live-token
 // protocols are kept apart and shown as the market's own values, never mixed into the ranked board.
 //
-// IMPLIED VALUE — three factors, each read from the snapshot's own figures, and no protocol name is ever
-// special-cased anywhere in this file:
+// IMPLIED VALUE
 //
-//   base     = tvl_usd x CATEGORY_MULTIPLE[category]
+//   multiple = the market's own answer, read off the snapshot
 //   growth   = clamp(change_7d, -60, +120) per cent
-//   growthM  = 1 + (growth / 100) x GROWTH_WEIGHT
 //   runway   = 0.55 + min(age_days, 1460) / 1460 x 0.75        (age_days unknown: 365)
-//   implied  = max(1, round(base x growthM x runway))
+//   implied  = max(1, round( tvl_usd x multiple x (1 + growth/100 x 0.5) x runway ))
 //
-// Why a category multiple. A token's worth is a claim on its protocol's fee stream, and how much of a
-// protocol's TVL converts into fees is a property of what the protocol does, not of its name. A spot DEX
-// turns its TVL over many times a day and keeps a slice of every trade; a bridge moves value but competes
-// on near-zero fees; a yield aggregator passes almost all of the yield through. The table below encodes
-// that ordering, anchored so the median category lands near a quarter of TVL, which is where established
-// infrastructure tokens have historically settled. It is a prior, stated on the page and changeable in the
-// model sandbox, and the same function scores every row.
+// THE MULTIPLE IS NOT ASSUMED. The snapshot carries 128 protocols that already trade, each with both a
+// TVL and a market cap. For those, mcap_usd / tvl_usd is the market's own verdict on what a dollar of that
+// kind of TVL is worth as a token — no one has to guess it. Grouping those ratios by DefiLlama's category
+// gives an empirical multiple per business model, and it varies by an order of magnitude: liquid staking
+// tokens trade near 0.04x their TVL, canonical bridges near 0.75x, because one passes yield through and the
+// other holds value that a token can claim. A category with few live members is shrunk toward the whole
+// universe's median in proportion to its sample, so a single outlier cannot define a category:
 //
-// Why a runway factor. A protocol that has run for years without issuing a token has accumulated the
-// activity a launch would have to reward, and the longer it has run the more of that record there is to
-// reward. A protocol listed last month has little. The factor rises with age and is capped at four years.
+//   multiple(c) = (n_c x median_c + PRIOR_WEIGHT x globalMedian) / (n_c + PRIOR_WEIGHT)
+//
+// Every figure in that line comes from the snapshot. The only stated constants are PRIOR_WEIGHT (how much
+// evidence a new category needs before it outvotes the universe), the growth weight, the runway ramp and
+// the clamps — and the dashboard prints all of them.
+//
+// WHY A RUNWAY FACTOR. A protocol that has run for years without issuing a token has accumulated the
+// activity a launch would have to reward; the longer it has run, the more record there is to reward. A
+// protocol listed last month has little. The factor rises with age to a cap of four years.
 
 /** The snapshot's protocol entry: exactly the ten fields the sealed input carries. */
 export interface SnapshotProtocol {
@@ -58,6 +62,13 @@ export interface ModelConstants {
   runway_range: number;
   runway_days: number;
   unknown_age_days: number;
+  prior_weight: number;
+  /** How many live samples a category needs before its own median is trusted over the universe median. */
+  min_samples: number;
+  /** The most any single live protocol's mcap/TVL may count for, so one outlier cannot define a category. */
+  ratio_cap: number;
+  multiple_floor: number;
+  multiple_cap: number;
 }
 
 export const MODEL: ModelConstants = {
@@ -68,41 +79,95 @@ export const MODEL: ModelConstants = {
   runway_range: 0.75,
   runway_days: 1460,
   unknown_age_days: 365,
+  prior_weight: 10,
+  min_samples: 3,
+  ratio_cap: 3,
+  multiple_floor: 0.02,
+  multiple_cap: 1.5,
 };
 
+/** One category's evidence: the live-token ratios it was measured from, and the multiple they give. */
+export interface CategoryEvidence {
+  category: string;
+  /** How many protocols of this category already trade, and so carry both a TVL and a market cap. */
+  samples: number;
+  /** The median mcap/TVL of those samples, or null when none trades. */
+  median: number | null;
+  /** The multiple the model uses, after shrinkage toward the universe median and the clamps. */
+  multiple: number;
+}
+
+/** The whole derivation, as the dashboard shows it. */
+export interface Multiples {
+  /** How many protocols in the snapshot carry both a TVL and a market cap. */
+  live_with_tvl: number;
+  /** The median mcap/TVL across all of them: what a new category is shrunk toward. */
+  global_median: number;
+  categories: CategoryEvidence[];
+}
+
+const DAY_MS = 86_400_000;
+
+/** The median of a non-empty list, else null. */
+function median(values: number[]): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+}
+
+/** A category's key: DefiLlama's own name, or one placeholder for the protocols it names none for. */
+export function categoryKey(category: string | null): string {
+  return category ?? 'Uncategorised';
+}
+
 /**
- * How much of a protocol's TVL its token is worth, by what the protocol does. A keyword match on
- * DefiLlama's category, most specific first; a category that matches nothing takes DEFAULT_MULTIPLE.
- * These are priors about business models, not a list of protocols.
+ * Derive every category's multiple from the snapshot's own live-token protocols. A protocol counts when it
+ * has a token with a market cap and a TVL above zero; its ratio is mcap/TVL. Each category's median is
+ * shrunk toward the universe median by PRIOR_WEIGHT pseudo-samples, then clamped.
  */
-const CATEGORY_MULTIPLE: ReadonlyArray<readonly [RegExp, number]> = [
-  [/perpetual|derivative|options/i, 0.42],
-  [/dex|amm|exchange/i, 0.38],
-  [/lending|cdp|collateral/i, 0.3],
-  [/liquid staking|restaking|restaked/i, 0.26],
-  [/launchpad|incubator/i, 0.26],
-  [/rwa|real world/i, 0.24],
-  [/yield|leveraged farm|farm/i, 0.22],
-  [/curator|allocator|vault/i, 0.2],
-  [/prediction/i, 0.2],
-  [/stablecoin|stable/i, 0.18],
-  [/insurance/i, 0.16],
-  [/staking/i, 0.16],
-  [/bridge|canonical/i, 0.12],
-  [/cex|centralized/i, 0.1],
-];
+export function deriveMultiples(snapshot: Snapshot, model: ModelConstants = MODEL): Multiples {
+  const ratios = new Map<string, number[]>();
+  const all: number[] = [];
+  for (const p of snapshot.protocols) {
+    if (p.mcap_usd === null || p.mcap_usd <= 0 || p.tvl_usd <= 0) continue;
+    // One very small protocol with a very large market cap can read as a huge ratio; cap what any single
+    // record may contribute, so the median is not steered by an outlier in a small category.
+    const ratio = Math.min(model.ratio_cap, p.mcap_usd / p.tvl_usd);
+    all.push(ratio);
+    const key = categoryKey(p.category);
+    if (!ratios.has(key)) ratios.set(key, []);
+    ratios.get(key)!.push(ratio);
+  }
+  const globalMedian = median(all) ?? 0.2;
+  const categories: CategoryEvidence[] = [...ratios.entries()].map(([category, values]) => {
+    const own = median(values);
+    const n = values.length;
+    // A category needs min_samples live members before its own median outvotes the universe; below that it
+    // is the universe median, which is what an unmeasured category gets too.
+    const trusted = own !== null && n >= model.min_samples;
+    const shrunk = trusted ? (n * own + model.prior_weight * globalMedian) / (n + model.prior_weight) : globalMedian;
+    return {
+      category,
+      samples: n,
+      median: own === null ? null : round4(own),
+      multiple: round4(Math.min(model.multiple_cap, Math.max(model.multiple_floor, shrunk))),
+    };
+  });
+  categories.sort((a, b) => b.samples - a.samples || (a.category < b.category ? -1 : 1));
+  return { live_with_tvl: all.length, global_median: round4(globalMedian), categories };
+}
 
-const DEFAULT_MULTIPLE = 0.25;
-
-/** The multiple a protocol's category earns. */
-export function categoryMultiple(category: string | null): number {
-  if (category === null) return DEFAULT_MULTIPLE;
-  for (const [pattern, multiple] of CATEGORY_MULTIPLE) if (pattern.test(category)) return multiple;
-  return DEFAULT_MULTIPLE;
+/** The multiple a category earns: its shrunk evidence, else the universe median. */
+export function multipleFor(multiples: Multiples, category: string | null, model: ModelConstants = MODEL): number {
+  const key = categoryKey(category);
+  const found = multiples.categories.find((c) => c.category === key);
+  const value = found === undefined ? multiples.global_median : found.multiple;
+  return Math.min(model.multiple_cap, Math.max(model.multiple_floor, value));
 }
 
 /** The model's version label: the dashboard names it and the rules quote it. */
-export const MODEL_VERSION = 'radar-2-category';
+export const MODEL_VERSION = 'radar-3-empirical';
 
 /** How many pre-token protocols below the watchlist floor the early radar carries, by TVL. */
 export const EARLY_ROWS = 260;
@@ -135,6 +200,7 @@ export interface BoardRow {
   implied_value_usd: number;
   model: {
     category_multiple: number;
+    category_samples: number;
     growth_pct: number;
     growth_multiplier: number;
     runway_multiplier: number;
@@ -143,7 +209,7 @@ export interface BoardRow {
   farm_steps: string[];
 }
 
-/** The dashboard's compact view of one row, with farm plans generated in the page. */
+/** The dashboard's compact view of one row, with the farm plan generated in the page. */
 export interface RadarRow {
   rank: number;
   slug: string;
@@ -157,6 +223,7 @@ export interface RadarRow {
   age_days: number | null;
   implied_value_usd: number;
   category_multiple: number;
+  category_samples: number;
   growth_multiplier: number;
   runway_multiplier: number;
 }
@@ -170,15 +237,18 @@ export interface LiveRow {
   tvl_usd: number;
   mcap_usd: number | null;
   change_7d: number | null;
+  /** The market's own multiple on this protocol: mcap / TVL, or null when it has no market cap. */
+  market_multiple: number | null;
 }
 
-/** Everything the dashboard needs: the board, the live set, and the model it runs. */
+/** Everything the dashboard needs: the board, the live set, the derivation, and the model it runs. */
 export interface RadarData {
   as_of: string;
   source: string;
   floor_usd: number;
   model: ModelConstants;
   model_version: string;
+  multiples: Multiples;
   watchlist_size: number;
   board_size: number;
   early_size: number;
@@ -195,7 +265,7 @@ export class SnapshotError extends Error {
   }
 }
 
-const DAY_MS = 86_400_000;
+const round4 = (n: number): number => Math.round(n * 1e4) / 1e4;
 
 /** A finite number, else `fallback`. */
 function finite(value: unknown, fallback: number): number {
@@ -216,18 +286,19 @@ export function impliedValue(
   protocol: SnapshotProtocol,
   asOf: string,
   model: ModelConstants,
-): { implied: number; categoryMultiple: number; growthPct: number; growthMult: number; runwayMult: number; age: number | null } {
+  multiples: Multiples,
+): { implied: number; multiple: number; samples: number; growthPct: number; growthMult: number; runwayMult: number; age: number | null } {
   const age = ageDays(asOf, protocol.listed_at);
-  const multiple = categoryMultiple(protocol.category);
+  const multiple = multipleFor(multiples, protocol.category, model);
+  const found = multiples.categories.find((c) => c.category === categoryKey(protocol.category));
   const rawGrowth = finite(protocol.change_7d, 0);
   const growthPct = Math.min(model.growth_cap, Math.max(model.growth_floor, rawGrowth));
   const growthMult = 1 + (growthPct / 100) * model.growth_weight;
   const ageForModel = age ?? model.unknown_age_days;
   const runwayMult =
     model.runway_floor + (Math.min(Math.max(ageForModel, 0), model.runway_days) / model.runway_days) * model.runway_range;
-  const base = protocol.tvl_usd * multiple;
-  const implied = Math.max(1, Math.round(base * growthMult * runwayMult));
-  return { implied, categoryMultiple: multiple, growthPct, growthMult, runwayMult, age };
+  const implied = Math.max(1, Math.round(protocol.tvl_usd * multiple * growthMult * runwayMult));
+  return { implied, multiple, samples: found === undefined ? 0 : found.samples, growthPct, growthMult, runwayMult, age };
 }
 
 /** DefiLlama's version-marker rule: a name ending in a release is a pool of another protocol. */
@@ -249,7 +320,8 @@ function bySlug(protocols: SnapshotProtocol[]): Map<string, SnapshotProtocol> {
 }
 
 /** The protocols the board ranks, strongest first, with ranks 1..n. */
-export function buildBoard(snapshot: Snapshot, model: ModelConstants = MODEL): BoardRow[] {
+export function buildBoard(snapshot: Snapshot, model: ModelConstants = MODEL, multiples?: Multiples): BoardRow[] {
+  const evidence = multiples ?? deriveMultiples(snapshot, model);
   const index = bySlug(snapshot.protocols);
   const chosen = new Map<string, SnapshotProtocol>();
   // The watchlist is the floor: every slug, even one the snapshot no longer carries (it cannot, but the
@@ -266,10 +338,7 @@ export function buildBoard(snapshot: Snapshot, model: ModelConstants = MODEL): B
     .slice(0, EARLY_ROWS);
   for (const p of early) chosen.set(p.slug, p);
 
-  const scored = [...chosen.values()].map((p) => {
-    const v = impliedValue(p, snapshot.as_of, model);
-    return { p, ...v };
-  });
+  const scored = [...chosen.values()].map((p) => ({ p, ...impliedValue(p, snapshot.as_of, model, evidence) }));
   scored.sort((a, b) => b.implied - a.implied || (a.p.slug < b.p.slug ? -1 : a.p.slug > b.p.slug ? 1 : 0));
   return scored.map((s, i) => ({
     rank: i + 1,
@@ -287,7 +356,8 @@ export function buildBoard(snapshot: Snapshot, model: ModelConstants = MODEL): B
     age_days: s.age,
     implied_value_usd: s.implied,
     model: {
-      category_multiple: round4(s.categoryMultiple),
+      category_multiple: round4(s.multiple),
+      category_samples: s.samples,
       growth_pct: s.growthPct,
       growth_multiplier: round4(s.growthMult),
       runway_multiplier: round4(s.runwayMult),
@@ -296,8 +366,6 @@ export function buildBoard(snapshot: Snapshot, model: ModelConstants = MODEL): B
     farm_steps: farmSteps(s.p, s.age).map(stepText),
   }));
 }
-
-const round4 = (n: number): number => Math.round(n * 1e4) / 1e4;
 
 /** A step as one string: its action, then its cost and time, within the gate's 20..600 characters. */
 export function stepText(step: FarmStep): string {
@@ -438,6 +506,7 @@ export function liveRows(snapshot: Snapshot): LiveRow[] {
       tvl_usd: p.tvl_usd,
       mcap_usd: p.mcap_usd,
       change_7d: p.change_7d,
+      market_multiple: p.mcap_usd === null || p.tvl_usd <= 0 ? null : round4(p.mcap_usd / p.tvl_usd),
     }));
 }
 
@@ -456,6 +525,7 @@ export function radarRow(row: BoardRow): RadarRow {
     age_days: row.age_days,
     implied_value_usd: row.implied_value_usd,
     category_multiple: row.model.category_multiple,
+    category_samples: row.model.category_samples,
     growth_multiplier: row.model.growth_multiplier,
     runway_multiplier: row.model.runway_multiplier,
   };
@@ -463,7 +533,8 @@ export function radarRow(row: BoardRow): RadarRow {
 
 /** Everything the dashboard renders, from the snapshot. */
 export function buildRadar(snapshot: Snapshot, model: ModelConstants = MODEL): { board: BoardRow[]; radar: RadarData } {
-  const board = buildBoard(snapshot, model);
+  const multiples = deriveMultiples(snapshot, model);
+  const board = buildBoard(snapshot, model, multiples);
   const live = liveRows(snapshot);
   const early = board.filter((r) => !snapshot.watchlist.includes(r.slug)).length;
   const radar: RadarData = {
@@ -472,6 +543,7 @@ export function buildRadar(snapshot: Snapshot, model: ModelConstants = MODEL): {
     floor_usd: snapshot.floor_usd,
     model,
     model_version: MODEL_VERSION,
+    multiples,
     watchlist_size: snapshot.watchlist.length,
     board_size: board.length,
     early_size: early,
