@@ -178,6 +178,25 @@
     ];
   }
 
+  // How this row stands against the other protocols of its own category: the median implied value of its
+  // peers, and the row's multiple of it. A rank means little on its own; against its peers it means something.
+  function peerContext(row) {
+    var peers = DATA.rows.filter(function (r) {
+      return (r.category || 'Other') === (row.category || 'Other') && r.slug !== row.slug;
+    });
+    if (peers.length === 0) {
+      return { count: 0, median: null, ratio: null, text: 'It is the only protocol of its category on the board.' };
+    }
+    var values = peers.map(function (r) { return r.implied_value_usd; }).sort(function (a, b) { return a - b; });
+    var mid = Math.floor(values.length / 2);
+    var median = values.length % 2 === 1 ? values[mid] : Math.round((values[mid - 1] + values[mid]) / 2);
+    var ratio = median === 0 ? null : row.implied_value_usd / median;
+    var text = 'Against the ' + peers.length + ' other ' + (row.category || 'uncategorised') + ' protocol' + (peers.length === 1 ? '' : 's') +
+      ' on the board, whose median implied value is ' + money(median) + ', this row is ' +
+      (ratio === null ? 'unrated' : ratio.toFixed(2) + '× the median') + '.';
+    return { count: peers.length, median: median, ratio: ratio, text: text };
+  }
+
   // ---- DOM helpers ------------------------------------------------------
 
   function node(tag, props, children) {
@@ -483,6 +502,12 @@
       node('ol', { class: 'steps' }, plan.map(function (step) {
         return node('li', null, [node('b', { text: step.head }), node('span', { class: 'cost', text: step.tail })]);
       }))
+    ]));
+
+    var peers = peerContext(row);
+    dialog.appendChild(node('section', { class: 'detail-section' }, [
+      node('h3', { text: 'Where it stands among its peers' }),
+      node('p', { class: 'sub', text: peers.text })
     ]));
 
     if (typeof dialog.showModal === 'function') {
