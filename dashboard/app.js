@@ -136,9 +136,12 @@
     var hold = holdFor(row.age_days);
     var m = mechanics(row.category);
     var gas = capital >= 250 ? 8 : 4;
+    var shareBps = row.tvl_usd > 0 ? Math.max(1, Math.round((capital / row.tvl_usd) * 1e6) / 100) : null;
+    var tvlText = row.tvl_usd >= 1e9 ? '$' + (row.tvl_usd / 1e9).toFixed(2) + 'B' : '$' + Math.round(row.tvl_usd / 1e6) + 'M';
+    var sizeNote = shareBps === null ? '' : ' — ' + shareBps + ' basis point' + (shareBps === 1 ? '' : 's') + ' of its ' + tvlText + ' TVL';
     return [
       { head: 'Use a fresh wallet that holds only the funds you plan to farm, and keep its seed phrase offline.', tail: 'Cost: under $3 of gas for the first transaction. Time: 5 minutes.' },
-      { head: m.act(row.name, chain, capital), tail: 'Cost: $' + capital + ' of capital and about $' + gas + ' of gas. Time: 15 minutes to set up.' },
+      { head: m.act(row.name, chain, capital), tail: 'Cost: $' + capital + ' of capital' + sizeNote + ', and about $' + gas + ' of gas. Time: 15 minutes to set up.' },
       { head: m.keep, tail: 'Cost: about $2 of gas a week. Time: 10 minutes a week.' },
       { head: 'Hold the position for at least ' + hold + ' days so the activity is counted in more than one snapshot.', tail: 'Cost: the $' + capital + ' stays in the position. Time: ' + hold + ' days.' },
       { head: m.risk, tail: 'Cost: nothing to check, and never pay to claim. Time: 10 minutes to review.' },

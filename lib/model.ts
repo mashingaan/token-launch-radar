@@ -470,13 +470,22 @@ export function farmSteps(p: SnapshotProtocol, age: number | null): FarmStep[] {
   const hold = holdDaysFor(age);
   const m = mechanicsFor(p.category);
   const gas = capital >= 250 ? 8 : 4;
+  // How big the position is against the protocol itself: a concrete size, not a slogan.
+  const shareBps = p.tvl_usd > 0 ? Math.max(1, Math.round((capital / p.tvl_usd) * 1e6) / 100) : null;
+  const tvlText = p.tvl_usd >= 1e9 ? `$${(p.tvl_usd / 1e9).toFixed(2)}B` : `$${Math.round(p.tvl_usd / 1e6)}M`;
+  const sizeNote =
+    shareBps === null ? '' : ` — ${shareBps} basis point${shareBps === 1 ? '' : 's'} of its ${tvlText} TVL`;
   return [
     {
       text: `Use a fresh wallet that holds only the funds you plan to farm, and keep its seed phrase offline.`,
       cost: 'under $3 of gas for the first transaction',
       time: '5 minutes',
     },
-    { text: m.action(p.name, chain, capital), cost: `$${capital} of capital and about $${gas} of gas`, time: '15 minutes to set up' },
+    {
+      text: m.action(p.name, chain, capital),
+      cost: `$${capital} of capital${sizeNote}, and about $${gas} of gas`,
+      time: '15 minutes to set up',
+    },
     { text: m.upkeep, cost: 'about $2 of gas a week', time: '10 minutes a week' },
     {
       text: `Hold the position for at least ${hold} days so the activity is counted in more than one snapshot.`,
