@@ -43,6 +43,14 @@
     return n + ' ' + (n === 1 ? one : many);
   }
 
+  // The score's colour band, so the table reads at a glance without reading every number.
+  function dropClass(score) {
+    if (score >= 60) return 'high';
+    if (score >= 40) return 'mid';
+    if (score >= 20) return 'low';
+    return 'none';
+  }
+
   // ---- the model, again, from the row's own figures ----------------------
 
   // implied = round( tvl x category_multiple x growth x runway ). The same function lib/model.ts runs, so
@@ -239,6 +247,7 @@
       else if (state.sort === 'tvl') { x = a.tvl_usd; y = b.tvl_usd; }
       else if (state.sort === 'growth') { x = a.change_7d === null ? -1e9 : a.change_7d; y = b.change_7d === null ? -1e9 : b.change_7d; }
       else if (state.sort === 'age') { x = a.age_days === null ? 1e9 : a.age_days; y = b.age_days === null ? 1e9 : b.age_days; }
+      else if (state.sort === 'airdrop') { x = a.airdrop_score; y = b.airdrop_score; }
       else if (state.sort === 'multiple') { x = a.category_multiple; y = b.category_multiple; }
       else if (state.sort === 'rank') { x = a.rank; y = b.rank; }
       else { x = a.implied_value_usd; y = b.implied_value_usd; }
@@ -374,6 +383,7 @@
     { key: 'tvl', label: 'TVL', numeric: true },
     { key: 'growth', label: '7-day', numeric: true },
     { key: 'age', label: 'No token for', numeric: true },
+    { key: 'airdrop', label: 'Drop likelihood', numeric: true },
     { key: 'multiple', label: 'Multiple', numeric: true },
     { key: 'value', label: 'Implied value', numeric: true }
   ];
@@ -409,6 +419,10 @@
         node('td', { class: 'num', text: money(row.tvl_usd) }),
         node('td', { class: 'num ' + (row.change_7d > 0 ? 'pos' : row.change_7d < 0 ? 'neg' : 'muted'), text: percent(row.change_7d) }),
         node('td', { class: 'num', text: age(row.age_days) }),
+        node('td', { class: 'num' }, node('div', { class: 'drop drop-' + dropClass(row.airdrop_score), title: row.airdrop_band }, [
+          node('div', { class: 'drop-bar', 'aria-hidden': 'true' }, node('i', { style: 'width:' + Math.max(2, row.airdrop_score) + '%' })),
+          node('span', { text: String(row.airdrop_score) })
+        ])),
         node('td', { class: 'num' }, node('div', { class: 'mult', title: row.category_samples > 0 ? 'measured from ' + row.category_samples + ' live protocol' + (row.category_samples === 1 ? '' : 's') + ' of this category' : 'no live protocol in this category yet: the universe median' }, [
           node('span', { text: row.category_multiple.toFixed(2) + '×' }),
           node('i', { class: 'n', text: row.category_samples > 0 ? 'n' + row.category_samples : 'n0' })
@@ -508,6 +522,19 @@
       node('ol', { class: 'steps' }, plan.map(function (step) {
         return node('li', null, [node('b', { text: step.head }), node('span', { class: 'cost', text: step.tail })]);
       }))
+    ]));
+
+    // The airdrop score, with every signal that produced it, so the number can be argued with.
+    dialog.appendChild(node('section', { class: 'detail-section' }, [
+      node('h3', { text: 'Will it launch at all? ' + row.airdrop_score + '/100 — ' + row.airdrop_band }),
+      node('p', { class: 'sub', text: 'A value ranking says what a launch would be worth. This says whether one is likely, from four things the protocol cannot fake. Each contributes points, and they add up to the score.' }),
+      node('table', { class: 'signals' }, node('tbody', null, (row.airdrop_signals || []).map(function (s) {
+        return node('tr', null, [
+          node('td', { text: s.label }),
+          node('td', { class: 'muted', text: s.value }),
+          node('td', { class: 'num ' + (s.points > 0 ? 'pos' : s.points < 0 ? 'neg' : 'muted'), text: (s.points > 0 ? '+' : '') + s.points })
+        ]);
+      })))
     ]));
 
     var peers = peerContext(row);

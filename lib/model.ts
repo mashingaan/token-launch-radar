@@ -228,6 +228,91 @@ export interface RadarRow {
   runway_multiplier: number;
   /** Whether the snapshot's watchlist names this protocol, so the page can show the coverage it claims. */
   watchlisted: boolean;
+  /** How likely this protocol is to issue a token at all, 0 to 100, from its own figures. */
+  airdrop_score: number;
+  /** Why it scored what it scored: the signals that moved it, strongest first. */
+  airdrop_signals: AirdropSignal[];
+  /** The score band's plain-language reading. */
+  airdrop_band: string;
+}
+
+/** One signal behind a row's airdrop score: what was measured and what it did to the score. */
+export interface AirdropSignal {
+  label: string;
+  /** What the snapshot says. */
+  value: string;
+  /** The points this signal contributed (may be negative). */
+  points: number;
+}
+
+/**
+ * An airdrop-likelihood score, 0 to 100, from the snapshot's own figures only.
+ *
+ * A value ranking says what a launch would be worth; it says nothing about whether one will happen. The
+ * two are different questions and a farmer needs both. The score below reads four things a protocol cannot
+ * fake and a token drop usually follows:
+ *
+ *   size      a protocol below the watchlist floor is unlikely to be worth the legal and market cost of a
+ *             token at all. The signal rises with TVL against the floor and saturates at four times it.
+ *   runway    a protocol that has run for years with no token has the activity record a drop would have to
+ *             reward, and a team that has kept the option open this long usually uses it. Rises to 4 years.
+ *   traction  a protocol whose TVL is growing is one whose team has something to capitalise. Clamped at
+ *             +50%, since a single explosive week is noise, and negative growth costs points.
+ *   position  a protocol that already has a token is out of scope by construction; one that records no
+ *             token is the whole point. This is the gate, not a nudge.
+ *
+ * The weights are stated and printed on the page. Nothing is a list of names: the same function scores
+ * every row from its own record, so the ranking is auditable line by line.
+ */
+export function airdropScore(protocol: SnapshotProtocol, asOf: string, floorUsd: number): { score: number; signals: AirdropSignal[]; band: string } {
+  const signals: AirdropSignal[] = [];
+  let score = 0;
+
+  // Size: TVL against the watchlist floor, saturating at four times the floor.
+  const ratio = floorUsd > 0 ? protocol.tvl_usd / floorUsd : 0;
+  const sizePoints = Math.round(Math.min(1, ratio / 4) * 40);
+  score += sizePoints;
+  signals.push({
+    label: 'Size against the floor',
+    value: `${ratio.toFixed(2)}× the ${(floorUsd / 1e6).toFixed(0)}M floor`,
+    points: sizePoints,
+  });
+
+  // Runway: how long it has run with no token, saturating at four years.
+  const age = ageDays(asOf, protocol.listed_at);
+  const runwayYears = age === null ? null : age / 365;
+  const runwayPoints = Math.round(Math.min(1, (age ?? 365) / 1460) * 30);
+  score += runwayPoints;
+  signals.push({
+    label: 'Runway with no token',
+    value: runwayYears === null ? 'listing date unknown, counted as one year' : `${runwayYears.toFixed(1)} years`,
+    points: runwayPoints,
+  });
+
+  // Traction: seven-day TVL growth, clamped to +50% so one explosive week cannot carry a row.
+  const growth = protocol.change_7d;
+  const clamped = growth === null ? 0 : Math.min(50, Math.max(-50, growth));
+  const tractionPoints = Math.round((clamped / 50) * 20);
+  score += tractionPoints;
+  signals.push({
+    label: 'Seven-day traction',
+    value: growth === null ? 'no figure reported' : `${growth.toFixed(1)}%`,
+    points: tractionPoints,
+  });
+
+  // Position: the gate. A protocol that records no token is the subject; one that trades is not.
+  const preToken = isPreToken(protocol);
+  const positionPoints = preToken ? 10 : -100;
+  score += positionPoints;
+  signals.push({
+    label: 'Token position',
+    value: preToken ? 'records no token' : `already trades (${protocol.symbol ?? 'a token'})`,
+    points: positionPoints,
+  });
+
+  const final = Math.max(0, Math.min(100, score));
+  const band = final >= 80 ? 'Very likely' : final >= 60 ? 'Likely' : final >= 40 ? 'Possible' : final >= 20 ? 'Unlikely' : 'Very unlikely';
+  return { score: final, signals, band };
 }
 
 /** A live-token protocol: it already trades, so the board shows the market's own value, not a model's. */
@@ -582,7 +667,8 @@ export function liveRows(snapshot: Snapshot): LiveRow[] {
 }
 
 /** A board row's compact form for data.js, with the farm plan generated in the page. */
-export function radarRow(row: BoardRow, watchlist: readonly string[]): RadarRow {
+export function radarRow(row: BoardRow, watchlist: readonly string[], protocol: SnapshotProtocol, floorUsd: number, asOf: string): RadarRow {
+  const airdrop = airdropScore(protocol, asOf, floorUsd);
   return {
     rank: row.rank,
     slug: row.slug,
@@ -600,6 +686,9 @@ export function radarRow(row: BoardRow, watchlist: readonly string[]): RadarRow 
     growth_multiplier: row.model.growth_multiplier,
     runway_multiplier: row.model.runway_multiplier,
     watchlisted: watchlist.includes(row.slug),
+    airdrop_score: airdrop.score,
+    airdrop_signals: airdrop.signals,
+    airdrop_band: airdrop.band,
   };
 }
 
@@ -608,6 +697,7 @@ export function buildRadar(snapshot: Snapshot, model: ModelConstants = MODEL): {
   const multiples = deriveMultiples(snapshot, model);
   const board = buildBoard(snapshot, model, multiples);
   const live = liveRows(snapshot);
+  const index = bySlug(snapshot.protocols);
   const early = board.filter((r) => !snapshot.watchlist.includes(r.slug)).length;
   const radar: RadarData = {
     as_of: snapshot.as_of,
@@ -620,7 +710,7 @@ export function buildRadar(snapshot: Snapshot, model: ModelConstants = MODEL): {
     board_size: board.length,
     early_size: early,
     live_size: live.length,
-    rows: board.map((row) => radarRow(row, snapshot.watchlist)),
+    rows: board.map((row) => radarRow(row, snapshot.watchlist, index.get(row.slug)!, snapshot.floor_usd, snapshot.as_of)),
     live,
   };
   return { board, radar };
