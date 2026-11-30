@@ -28,7 +28,7 @@ body {
   margin: 0;
   background: var(--ink);
   color: var(--text);
-  font: 15px/1.55 var(--sans);
+  font: 16px/1.55 var(--sans);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -186,7 +186,7 @@ tbody tr:hover { background: var(--ink-3); }
 tbody tr:last-child { border-bottom: none; }
 tbody tr:focus-visible { outline: 2px solid var(--accent-2); outline-offset: -2px; }
 
-td { padding: calc(var(--step) * 0.7) calc(var(--step) * 1.4); vertical-align: middle; font-size: 13.5px; }
+td { padding: calc(var(--step) * 0.7) calc(var(--step) * 1.4); vertical-align: middle; font-size: 14px; }
 
 td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
