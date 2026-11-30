@@ -87,7 +87,7 @@ main {
 .lede {
   margin: var(--step) 0 0;
   color: var(--text-3);
-  font-size: 13.5px;
+  font-size: 15px;
   max-width: 74ch;
   line-height: 1.5;
 }
@@ -100,7 +100,7 @@ main {
 
 .stat { display: flex; flex-direction: column; }
 .stat b { font: 600 20px/1.2 var(--mono); color: var(--text); }
-.stat span { font-size: 12px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.06em; }
+.stat span { font-size: 14px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.06em; }
 
 /* ---- controls ---- */
 
@@ -148,7 +148,7 @@ main {
   font-weight: 600;
 }
 
-.count { color: var(--text-3); font: 13px var(--mono); margin-left: auto; }
+.count { color: var(--text-3); font: 14.5px var(--mono); margin-left: auto; }
 
 /* ---- table ---- */
 
@@ -166,7 +166,7 @@ thead th {
   top: 0;
   background: var(--ink-3);
   color: var(--text-2);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -186,7 +186,7 @@ tbody tr:hover { background: var(--ink-3); }
 tbody tr:last-child { border-bottom: none; }
 tbody tr:focus-visible { outline: 2px solid var(--accent-2); outline-offset: -2px; }
 
-td { padding: calc(var(--step) * 0.7) calc(var(--step) * 1.4); vertical-align: middle; font-size: 14px; }
+td { padding: calc(var(--step) * 0.7) calc(var(--step) * 1.4); vertical-align: middle; font-size: 15px; }
 
 td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
@@ -194,7 +194,7 @@ td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numer
 
 .name { display: flex; flex-direction: column; gap: 2px; }
 .name b { font-weight: 600; }
-.name span { font-size: 12.5px; color: var(--text-3); }
+.name span { font-size: 14px; color: var(--text-3); }
 
 .pos { color: var(--accent); }
 .neg { color: var(--bad); }
@@ -207,7 +207,7 @@ td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numer
 
 /* the measured multiple, and how many live protocols it was measured from */
 .mult { display: inline-flex; align-items: baseline; gap: 5px; }
-.mult .n { font-style: normal; font-size: 10.5px; color: var(--text-3); letter-spacing: 0.02em; }
+.mult .n { font-style: normal; font-size: 13px; color: var(--text-3); letter-spacing: 0.02em; }
 
 /* the drop-likelihood score: a number and a bar whose colour is the band */
 .drop { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
@@ -223,14 +223,14 @@ td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numer
 .drop-none span { color: var(--text-3); }
 
 /* the signal table inside a detail view */
-table.signals { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.signals { width: 100%; border-collapse: collapse; font-size: 14.5px; }
 table.signals td { padding: 6px 8px; border-bottom: 1px solid var(--ink-3); }
 table.signals tr:last-child td { border-bottom: none; }
 table.signals td.num { font-family: var(--mono); }
 
 .pill {
   display: inline-block;
-  font-size: 11.5px;
+  font-size: 13.5px;
   padding: 2px 8px;
   border-radius: 999px;
   border: 1px solid var(--line);
@@ -244,7 +244,7 @@ table.signals td.num { font-family: var(--mono); }
   border-color: #1d4a3a;
   color: var(--accent);
   margin-left: 8px;
-  font-size: 10.5px;
+  font-size: 13px;
   vertical-align: 2px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -274,8 +274,8 @@ dialog.detail::backdrop { background: rgba(6, 9, 13, 0.72); }
 }
 
 .detail-head h2 { margin: 4px 0 2px; font-size: 22px; letter-spacing: -0.01em; }
-.detail-head .sub { margin: 0; color: var(--text-2); font-size: 13.5px; }
-.brand-name { font: 12px var(--mono); color: var(--accent); text-transform: uppercase; letter-spacing: 0.08em; }
+.detail-head .sub { margin: 0; color: var(--text-2); font-size: 15px; }
+.brand-name { font: 14px var(--mono); color: var(--accent); text-transform: uppercase; letter-spacing: 0.08em; }
 
 .close {
   background: transparent;
@@ -290,17 +290,17 @@ dialog.detail::backdrop { background: rgba(6, 9, 13, 0.72); }
 
 .detail-section { padding: calc(var(--step) * 3); border-bottom: 1px solid var(--ink-3); }
 .detail-section:last-child { border-bottom: none; }
-.detail-section h3 { margin: 0 0 calc(var(--step) * 2); font-size: 13px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-3); }
+.detail-section h3 { margin: 0 0 calc(var(--step) * 2); font-size: 14.5px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-3); }
 
 .equation { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: calc(var(--step) * 2); }
 .equation div { display: flex; flex-direction: column; gap: 2px; }
-.equation span { font-size: 12px; color: var(--text-3); }
+.equation span { font-size: 14px; color: var(--text-3); }
 .equation b { font: 600 17px var(--mono); font-variant-numeric: tabular-nums; }
 
 .steps { margin: 0; padding-left: calc(var(--step) * 3); display: flex; flex-direction: column; gap: calc(var(--step) * 1.5); }
 .steps li { padding-left: var(--step); }
 .steps b { font-weight: 600; display: block; }
-.steps .cost { display: block; font-size: 12.5px; color: var(--text-3); margin-top: 2px; }
+.steps .cost { display: block; font-size: 14px; color: var(--text-3); margin-top: 2px; }
 
 /* ---- the ten strongest ---- */
 
@@ -355,7 +355,7 @@ dialog.detail::backdrop { background: rgba(6, 9, 13, 0.72); }
 
 .criteria dt { font: 600 12.5px var(--sans); color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em; }
 
-.criteria dd { margin: 0; font-size: 13px; color: var(--text-2); line-height: 1.5; }
+.criteria dd { margin: 0; font-size: 14.5px; color: var(--text-2); line-height: 1.5; }
 
 /* ---- where the value sits: a CSS bar chart, no library ---- */
 
@@ -371,7 +371,7 @@ dialog.detail::backdrop { background: rgba(6, 9, 13, 0.72); }
 }
 
 .barlabel {
-  font-size: 13px;
+  font-size: 14.5px;
   color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -400,7 +400,7 @@ dialog.detail::backdrop { background: rgba(6, 9, 13, 0.72); }
 }
 
 .barsub {
-  font: 11.5px var(--mono);
+  font: 13.5px var(--mono);
   color: var(--text-3);
   text-align: right;
 }
@@ -408,7 +408,7 @@ dialog.detail::backdrop { background: rgba(6, 9, 13, 0.72); }
 /* ---- the evidence table ---- */
 .panel-sub {
   margin: calc(var(--step) * 3) 0 var(--step);
-  font-size: 13px;
+  font-size: 14.5px;
   text-transform: uppercase;
   letter-spacing: 0.07em;
   color: var(--accent);
@@ -428,9 +428,9 @@ dialog.detail::backdrop { background: rgba(6, 9, 13, 0.72); }
   background: var(--ink);
   border-radius: 0 var(--radius) var(--radius) 0;
 }
-.worked h4 { margin: 0 0 var(--step); font-size: 13px; color: var(--text); }
-.formula.small { font-size: 12.5px; padding: calc(var(--step) * 1.5); margin-bottom: var(--step); }
-.worked .sub { margin: 0; font-size: 13px; }
+.worked h4 { margin: 0 0 var(--step); font-size: 14.5px; color: var(--text); }
+.formula.small { font-size: 14px; padding: calc(var(--step) * 1.5); margin-bottom: var(--step); }
+.worked .sub { margin: 0; font-size: 14.5px; }
 
 /* ---- model panel ---- */
 
@@ -443,10 +443,10 @@ dialog.detail::backdrop { background: rgba(6, 9, 13, 0.72); }
 }
 
 .panel h2 { margin: 0 0 calc(var(--step) * 1.5); font-size: 17px; }
-.panel .sub { margin: 0 0 calc(var(--step) * 2); color: var(--text-2); font-size: 13.5px; max-width: 80ch; }
+.panel .sub { margin: 0 0 calc(var(--step) * 2); color: var(--text-2); font-size: 15px; max-width: 80ch; }
 
 .formula {
-  font: 13px/1.7 var(--mono);
+  font: 14.5px/1.7 var(--mono);
   background: var(--ink);
   border: 1px solid var(--ink-3);
   border-radius: var(--radius);
@@ -465,7 +465,7 @@ footer {
   padding-top: calc(var(--step) * 3);
   border-top: 1px solid var(--line);
   color: var(--text-3);
-  font-size: 12.5px;
+  font-size: 14px;
   display: flex;
   flex-wrap: wrap;
   gap: calc(var(--step) * 2);
