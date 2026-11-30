@@ -391,14 +391,46 @@ export function impliedValue(
 /** DefiLlama's version-marker rule: a name ending in a release is a pool of another protocol. */
 const VERSIONED = /\s(V\d+(\.\d+)?|v\d+(\.\d+)?|\d+\.\d+)$/;
 
+/**
+ * The categories the house's watchlist rules exclude. This board applies the house's definition of "still
+ * waiting on a launch of its own" and then removes only its SIZE floor, so the rule is applied consistently
+ * one way or the other. A bridge holds value that already trades (Base Bridge, USDT0), a liquid-staking
+ * receipt is the chain's staking asset with a wrapper, and an exchange is not going to issue a launch token
+ * of its own; ranking those as pre-token launches would put WBTC and Robinhood at the top of a radar whose
+ * whole purpose is to find the protocols that have NOT issued anything yet.
+ */
+const NOT_A_LAUNCH_CATEGORY = new Set([
+  'Bridge',
+  'Canonical Bridge',
+  'Liquid Staking',
+  'Liquid Restaking',
+  'Restaked BTC',
+  'CEX',
+]);
+
+/** A whole word in a protocol's name that marks it a wrapped or staked product of something that trades. */
+const WRAPPED_WORD = /\b(wrapped|staked|staking)\b/i;
+
+/** The exchanges whose own products are not independent launches. */
+const EXCHANGE_PREFIXES = ['Binance', 'Coinbase', 'Bybit', 'Kraken', 'Bitget', 'OKX', 'Bitfinex', 'Gemini'];
+
 /** Whether a protocol records no token at all. */
 export function isPreToken(p: SnapshotProtocol): boolean {
   return p.mcap_usd === null && p.gecko_id === null && p.symbol === null;
 }
 
-/** Whether a protocol is one the board may rank: pre-token, not an exchange, not a versioned pool. */
+/**
+ * Whether a protocol is still waiting on a launch of its own: the house's watchlist definition, with no size
+ * floor. It records no token, its name is not a version of another protocol, its category is not a bridge or
+ * a staking receipt, its name carries no wrapped/staked/staking word, and it is not an exchange's product.
+ * WBTC is Bitcoin on Ethereum and Binance Bitcoin is Binance's; neither is awaiting a launch.
+ */
 export function isRankable(p: SnapshotProtocol): boolean {
-  return isPreToken(p) && p.category !== 'CEX' && !VERSIONED.test(p.name);
+  if (!isPreToken(p)) return false;
+  if (VERSIONED.test(p.name)) return false;
+  if (p.category !== null && NOT_A_LAUNCH_CATEGORY.has(p.category)) return false;
+  if (WRAPPED_WORD.test(p.name)) return false;
+  return !EXCHANGE_PREFIXES.some((prefix) => p.name.startsWith(prefix));
 }
 
 /** The snapshot's protocol by slug. */
@@ -417,13 +449,17 @@ export function buildBoard(snapshot: Snapshot, model: ModelConstants = MODEL, mu
     const p = index.get(slug);
     if (p !== undefined) chosen.set(slug, p);
   }
-  // The early radar: pre-token protocols below the watchlist floor, by TVL, capped. Never a replacement
-  // for a watchlist row: a chosen protocol stays chosen.
-  const early = snapshot.protocols
-    .filter((p) => !chosen.has(p.slug) && isRankable(p) && p.tvl_usd < snapshot.floor_usd)
+  // The radar beyond the watchlist. The watchlist is the house's line at a size, drawn with its own
+  // exclusions; it is a floor, never a ceiling. So every OTHER pre-token protocol the snapshot carries is
+  // ranked too, above the floor as well as below it: a protocol that records no token and is not an
+  // exchange is exactly the subject this radar exists to find, whatever its TVL. Capping the early set by
+  // TVL would hide the smaller ones the house's floor already hides, which is the one thing a radar must
+  // not do. The cap is only the gate's 4,000-row ceiling.
+  const beyond = snapshot.protocols
+    .filter((p) => !chosen.has(p.slug) && isRankable(p))
     .sort((a, b) => b.tvl_usd - a.tvl_usd || (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0))
-    .slice(0, EARLY_ROWS);
-  for (const p of early) chosen.set(p.slug, p);
+    .slice(0, Math.max(0, 4000 - chosen.size));
+  for (const p of beyond) chosen.set(p.slug, p);
 
   const scored = [...chosen.values()].map((p) => ({ p, ...impliedValue(p, snapshot.as_of, model, evidence) }));
   scored.sort((a, b) => b.implied - a.implied || (a.p.slug < b.p.slug ? -1 : a.p.slug > b.p.slug ? 1 : 0));
