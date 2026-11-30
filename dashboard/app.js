@@ -645,6 +645,39 @@
     ]);
   }
 
+  // Where the board's value actually sits: total implied value by category, largest first, with the share
+  // each category holds and how many protocols carry it. A ranked list hides this; a reader needs it.
+  function categoryChart(list) {
+    if (list.length === 0) return null;
+    var byCategory = {};
+    var total = 0;
+    list.forEach(function (row) {
+      var key = row.category || 'Uncategorised';
+      if (!byCategory[key]) byCategory[key] = { name: key, value: 0, count: 0 };
+      byCategory[key].value += row.implied_value_usd;
+      byCategory[key].count += 1;
+      total += row.implied_value_usd;
+    });
+    var groups = Object.keys(byCategory).map(function (k) { return byCategory[k]; })
+      .sort(function (a, b) { return b.value - a.value; })
+      .slice(0, 12);
+    var ceiling = groups.length ? groups[0].value : 1;
+    return node('section', { class: 'panel chart' }, [
+      node('h2', { text: 'Where the value sits' }),
+      node('p', { class: 'sub', text: 'Total implied value by category across the ' + list.length + ' protocols shown, largest first. A ranked list hides how concentrated the board is; this does not.' }),
+      node('div', { class: 'bars' }, groups.map(function (g) {
+        var share = total > 0 ? (g.value / total) * 100 : 0;
+        var bar = node('div', { class: 'barrow' }, [
+          node('span', { class: 'barlabel', text: g.name }),
+          node('span', { class: 'bartrack' }, node('i', { style: 'width:' + Math.max(1, Math.round((g.value / ceiling) * 100)) + '%' })),
+          node('span', { class: 'barvalue', text: money(g.value) }),
+          node('span', { class: 'barsub', text: g.count + ' · ' + share.toFixed(1) + '%' })
+        ]);
+        return bar;
+      }))
+    ]);
+  }
+
   // ---- paint ------------------------------------------------------------
 
   function paint() {
@@ -660,6 +693,8 @@
     } else {
       var top = glance(list);
       if (top) root.appendChild(top);
+      var chart = categoryChart(list);
+      if (chart) root.appendChild(chart);
       root.appendChild(boardTable(list));
     }
 
