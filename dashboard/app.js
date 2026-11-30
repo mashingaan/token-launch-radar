@@ -285,12 +285,13 @@
     return node('header', { class: 'top' }, [
       node('div', { class: 'brand' }, [
         node('h1', null, ['Token ', node('em', null, 'Radar')]),
-        node('p', { class: 'tagline', text: 'Protocols that record no token yet, ranked by what their launch could be worth — and, for each one, the steps that would make a farmer worth rewarding.' })
+        node('p', { class: 'tagline', text: 'Protocols that record no token yet, ranked by what their launch could be worth — and, for each one, the steps that would make a farmer worth rewarding.' }),
+        node('p', { class: 'lede', text: 'Every one of the ' + DATA.watchlist_size + ' protocols on the snapshot\'s watchlist is ranked here, plus ' + DATA.early_size + ' more below its floor. Each value comes from one stated function of the protocol\'s own TVL, seven-day growth, business-model multiple and time without a token — the multiple itself measured from the ' + DATA.multiples.live_with_tvl + ' protocols in the snapshot that already trade.' })
       ]),
       node('div', { class: 'stats' }, [
-        node('div', { class: 'stat' }, [node('b', { text: String(DATA.board_size) }), node('span', { text: 'on the board' })]),
         node('div', { class: 'stat' }, [node('b', { text: covered + ' / ' + DATA.watchlist_size }), node('span', { text: 'watchlist covered' })]),
-        node('div', { class: 'stat' }, [node('b', { text: String(DATA.early_size) }), node('span', { text: 'below the floor' })]),
+        node('div', { class: 'stat' }, [node('b', { text: String(DATA.board_size) }), node('span', { text: 'protocols ranked' })]),
+        node('div', { class: 'stat' }, [node('b', { text: String(DATA.multiples.live_with_tvl) }), node('span', { text: 'live ratios measured' })]),
         node('div', { class: 'stat' }, [node('b', { text: top ? money(top.implied_value_usd) : '—' }), node('span', { text: 'top implied' })])
       ])
     ]);

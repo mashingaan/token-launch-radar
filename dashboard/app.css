@@ -84,6 +84,14 @@ main {
   max-width: 62ch;
 }
 
+.lede {
+  margin: var(--step) 0 0;
+  color: var(--text-3);
+  font-size: 13.5px;
+  max-width: 74ch;
+  line-height: 1.5;
+}
+
 .stats {
   display: flex;
   gap: calc(var(--step) * 3);
@@ -178,7 +186,7 @@ tbody tr:hover { background: var(--ink-3); }
 tbody tr:last-child { border-bottom: none; }
 tbody tr:focus-visible { outline: 2px solid var(--accent-2); outline-offset: -2px; }
 
-td { padding: calc(var(--step) * 1.5) calc(var(--step) * 1.75); vertical-align: middle; }
+td { padding: calc(var(--step) * 1.25) calc(var(--step) * 1.6); vertical-align: middle; }
 
 td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
@@ -318,7 +326,7 @@ dialog.detail::backdrop { background: rgba(6, 9, 13, 0.72); }
   background: var(--ink-2);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: calc(var(--step) * 1.5) calc(var(--step) * 2);
+  padding: var(--step) calc(var(--step) * 1.75);
   cursor: pointer;
 }
 
