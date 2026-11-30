@@ -560,10 +560,37 @@
           ]);
         }))
       ])),
+      workedExample(),
       node('p', {
         class: 'sub',
         text: 'The watchlist is the floor, never the ceiling: every watchlist slug is on the board, and ' + DATA.early_size + ' more pre-token protocols below the floor are ranked beside them. Protocols whose token already trades are set aside in their own view with the market\'s own figures, never mixed into the ranking.'
       })
+    ]);
+  }
+
+  // The shrinkage arithmetic, worked out for the category with the most evidence, so a reader can check
+  // the method by hand against the table above rather than take it on trust.
+  function workedExample() {
+    var m = DATA.model;
+    var best = DATA.multiples.categories.filter(function (c) { return c.median !== null; })[0];
+    if (!best) return null;
+    var n = best.samples;
+    var own = best.median;
+    var g = DATA.multiples.global_median;
+    var w = m.prior_weight;
+    var raw = (n * own + w * g) / (n + w);
+    var used = best.multiple;
+    return node('div', { class: 'worked' }, [
+      node('h4', { text: 'Worked through, for ' + best.category }),
+      node('div', { class: 'formula small', text:
+        'multiple = (n × median + w × universe) / (n + w)\n' +
+        '         = (' + n + ' × ' + own.toFixed(3) + ' + ' + w + ' × ' + g.toFixed(3) + ') / (' + n + ' + ' + w + ')\n' +
+        '         = ' + raw.toFixed(4) + '  →  clamped to ' + used.toFixed(3) + '×' }),
+      node('p', { class: 'sub', text:
+        n + ' live ' + best.category + ' protocols give a median of ' + own.toFixed(3) + '× their TVL. ' +
+        'Weighting that against the universe median of ' + g.toFixed(3) + ' with ' + w + ' pseudo-samples of prior, ' +
+        'so ' + n + ' observations cannot outvote the whole market on their own, lands on ' + used.toFixed(3) + '×. ' +
+        'Every input in that line comes from the snapshot; the only stated choices are the prior weight and the clamps.' })
     ]);
   }
 
