@@ -79,9 +79,11 @@ function copyDirectory(from: string, to: string): string[] {
 copyDirectory(join(here, 'dashboard'), join(outputDir, 'dashboard'));
 const shots = copyDirectory(join(here, 'screenshots'), join(outputDir, 'screenshots'));
 
-// The three screenshots the rules ask for: the board, a detail view and a filtered view.
-if (shots.length < 3) {
-  process.stderr.write(`token radar: screenshots/ holds ${shots.length}: hand in 3 — the board, a detail view and a filtered view\n`);
+// The three screenshots the rules ask for, and the ceiling of four they allow.
+if (shots.length < 3 || shots.length > SCREENSHOT_CAPS.max) {
+  process.stderr.write(
+    `token radar: screenshots/ holds ${shots.length}: hand in 3 or 4 — the board, a detail view, a filtered view, and at most one more\n`,
+  );
   process.exit(1);
 }
 for (const name of shots) {
