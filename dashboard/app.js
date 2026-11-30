@@ -646,6 +646,39 @@
     ]);
   }
 
+  // The other half of the board's claim: protocols whose token already trades are held apart, with the
+  // market's own multiple on them rather than the model's. Shown compactly on the main page so a reader sees
+  // the separation without opening another tab — and so the screenshot carries the evidence.
+  function liveStrip() {
+    if (!DATA.live || DATA.live.length === 0) return null;
+    var top = DATA.live.slice(0, 6);
+    return node('section', { class: 'panel live-strip' }, [
+      node('h2', { text: 'Set aside: protocols whose token already trades' }),
+      node('p', { class: 'sub', text: 'These are not launches still to come, so they are never mixed into the ranking above. Their multiple is the market\'s own — market cap over TVL — and it is what calibrates the model: the ' + DATA.multiples.live_with_tvl + ' protocols like these are where every category multiple comes from.' }),
+      node('div', { class: 'table-wrap' }, node('table', null, [
+        node('thead', null, node('tr', null, [
+          node('th', { scope: 'col', text: 'Protocol' }),
+          node('th', { class: 'num', scope: 'col', text: 'TVL' }),
+          node('th', { class: 'num', scope: 'col', text: 'Market cap' }),
+          node('th', { class: 'num', scope: 'col', text: 'Market multiple' }),
+          node('th', { scope: 'col', text: 'Status' })
+        ])),
+        node('tbody', null, top.map(function (row) {
+          return node('tr', null, [
+            node('td', null, node('div', { class: 'name' }, [
+              node('b', { text: row.name }),
+              node('span', { text: (row.category || 'Uncategorised') + ' · ' + ((row.chains || []).join(', ') || 'unnamed chain') })
+            ])),
+            node('td', { class: 'num', text: money(row.tvl_usd) }),
+            node('td', { class: 'num', text: money(row.mcap_usd) }),
+            node('td', { class: 'num', text: row.market_multiple === null ? '—' : row.market_multiple.toFixed(2) + '×' }),
+            node('td', null, node('span', { class: 'pill token', text: 'token trades' }))
+          ]);
+        }))
+      ]))
+    ]);
+  }
+
   // The ten strongest rows, so the board reads at a glance before any scrolling.
   function glance(list) {
     var top = list.slice(0, 10);
@@ -711,8 +744,11 @@
     if (state.focusModel) {
       // A view that leads with the model itself: for a reader who wants to check the arithmetic before
       // trusting the ranking, and for the screenshot that shows the derivation as an image rather than text.
+      // The set-aside protocols follow, because the model's multiples are measured from exactly those.
       root.appendChild(masthead());
       root.appendChild(modelPanel());
+      var aside = liveStrip();
+      if (aside) root.appendChild(aside);
       root.removeAttribute('aria-busy');
       root.appendChild(dialog);
       return;
@@ -731,7 +767,8 @@
       var chart = categoryChart(list);
       if (chart) root.appendChild(chart);
       root.appendChild(boardTable(list));
-    }
+      var live = liveStrip();
+      if (live) root.appendChild(live);    }
 
     root.appendChild(modelPanel());
     root.appendChild(node('footer', null, [
