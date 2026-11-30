@@ -339,6 +339,24 @@ dialog.detail::backdrop { background: rgba(6, 9, 13, 0.72); }
 .glance-bar { grid-area: bar; height: 3px; background: var(--ink-3); border-radius: 999px; overflow: hidden; margin-top: var(--step); }
 .glance-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent-2), var(--accent)); }
 
+/* ---- the reading guide ---- */
+
+.criteria {
+  margin-top: calc(var(--step) * 3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: calc(var(--step) * 2.5) calc(var(--step) * 3);
+  background: var(--ink-2);
+}
+
+.criteria h2 { margin: 0 0 calc(var(--step) * 2); font-size: 15px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-3); }
+
+.criteria dl { margin: 0; display: grid; grid-template-columns: minmax(120px, 170px) 1fr; gap: calc(var(--step) * 1.25) calc(var(--step) * 2.5); align-items: baseline; }
+
+.criteria dt { font: 600 12.5px var(--sans); color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em; }
+
+.criteria dd { margin: 0; font-size: 13px; color: var(--text-2); line-height: 1.5; }
+
 /* ---- where the value sits: a CSS bar chart, no library ---- */
 
 .chart { margin-top: calc(var(--step) * 4); }
