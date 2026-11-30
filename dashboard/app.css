@@ -197,6 +197,10 @@ td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numer
 .implied .bar { width: 64px; height: 6px; background: var(--ink-3); border-radius: 999px; overflow: hidden; flex: none; }
 .implied .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent-2), var(--accent)); }
 
+/* the measured multiple, and how many live protocols it was measured from */
+.mult { display: inline-flex; align-items: baseline; gap: 5px; }
+.mult .n { font-style: normal; font-size: 10.5px; color: var(--text-3); letter-spacing: 0.02em; }
+
 .pill {
   display: inline-block;
   font-size: 11.5px;

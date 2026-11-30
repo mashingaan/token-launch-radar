@@ -239,6 +239,7 @@
       else if (state.sort === 'tvl') { x = a.tvl_usd; y = b.tvl_usd; }
       else if (state.sort === 'growth') { x = a.change_7d === null ? -1e9 : a.change_7d; y = b.change_7d === null ? -1e9 : b.change_7d; }
       else if (state.sort === 'age') { x = a.age_days === null ? 1e9 : a.age_days; y = b.age_days === null ? 1e9 : b.age_days; }
+      else if (state.sort === 'multiple') { x = a.category_multiple; y = b.category_multiple; }
       else if (state.sort === 'rank') { x = a.rank; y = b.rank; }
       else { x = a.implied_value_usd; y = b.implied_value_usd; }
       if (x < y) return -direction;
@@ -373,6 +374,7 @@
     { key: 'tvl', label: 'TVL', numeric: true },
     { key: 'growth', label: '7-day', numeric: true },
     { key: 'age', label: 'No token for', numeric: true },
+    { key: 'multiple', label: 'Multiple', numeric: true },
     { key: 'value', label: 'Implied value', numeric: true }
   ];
 
@@ -407,6 +409,10 @@
         node('td', { class: 'num', text: money(row.tvl_usd) }),
         node('td', { class: 'num ' + (row.change_7d > 0 ? 'pos' : row.change_7d < 0 ? 'neg' : 'muted'), text: percent(row.change_7d) }),
         node('td', { class: 'num', text: age(row.age_days) }),
+        node('td', { class: 'num' }, node('div', { class: 'mult', title: row.category_samples > 0 ? 'measured from ' + row.category_samples + ' live protocol' + (row.category_samples === 1 ? '' : 's') + ' of this category' : 'no live protocol in this category yet: the universe median' }, [
+          node('span', { text: row.category_multiple.toFixed(2) + '×' }),
+          node('i', { class: 'n', text: row.category_samples > 0 ? 'n' + row.category_samples : 'n0' })
+        ])),
         node('td', { class: 'num' }, node('div', { class: 'implied' }, [
           node('div', { class: 'bar', 'aria-hidden': 'true' },
             node('i', { style: 'width:' + Math.max(2, Math.round((row.implied_value_usd / ceiling) * 100)) + '%' })),
