@@ -275,6 +275,7 @@
     if (params.get('category')) state.category = params.get('category');
     if (params.get('chain')) state.chain = params.get('chain');
     if (params.get('p')) state.open = params.get('p');
+    if (params.get('view') === 'model') state.focusModel = true;
   }
 
   // ---- the masthead -----------------------------------------------------
@@ -707,6 +708,15 @@
   function paint() {
     var list = visible();
     root.textContent = '';
+    if (state.focusModel) {
+      // A view that leads with the model itself: for a reader who wants to check the arithmetic before
+      // trusting the ranking, and for the screenshot that shows the derivation as an image rather than text.
+      root.appendChild(masthead());
+      root.appendChild(modelPanel());
+      root.removeAttribute('aria-busy');
+      root.appendChild(dialog);
+      return;
+    }
     root.appendChild(masthead());
     root.appendChild(controls(list));
 
